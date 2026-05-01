@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+gen/
+mta_archives/
+*.mtar
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment / secrets — NEVER commit these
+.env
+.env.local
+default-env.json
+mcp-server/.env
+
+# Local SQLite DB
+db/support.db
+db/support.db-shm
+db/support.db-wal
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp

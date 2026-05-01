@@ -1,0 +1,7 @@
+code;name;descr
+OPEN;Open;Newly created ticket
+IN_PROGRESS;In Progress;Agent actively working on it
+WAITING_CUSTOMER;Waiting on Customer;Awaiting customer response
+RESOLVED;Resolved;Issue resolved
+CLOSED;Closed;Ticket closed
+ESCALATED;Escalated;Escalated to senior agent or manager

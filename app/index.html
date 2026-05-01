@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SAP Customer Support — AI Assistant</title>
+  <style>
+    :root {
+      --sap-blue: #0a6ed1;
+      --sap-blue-dark: #0854a0;
+      --sap-bg: #f7f7f7;
+      --sap-border: #d9d9d9;
+      --sap-text: #32363a;
+      --sap-text-light: #6a6d70;
+      --sap-critical: #bb0000;
+      --sap-warning: #df6e0c;
+      --sap-success: #107e3e;
+      --sap-info: #0a6ed1;
+      --ai-purple: #8a3ffc;
+      --ai-purple-light: #f5f0ff;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      background: var(--sap-bg);
+      color: var(--sap-text);
+    }
+
+    header {
+      background: var(--sap-blue);
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 500; }
+    header .user { font-size: 13px; opacity: 0.9; }
+
+    .analytics {
+      background: white;
+      padding: 12px 24px;
+      display: flex;
+      gap: 24px;
+      border-bottom: 1px solid var(--sap-border);
+      font-size: 13px;
+    }
+    .analytics .stat { display: flex; flex-direction: column; }
+    .analytics .stat-label { color: var(--sap-text-light); font-size: 11px; }
+    .analytics .stat-value { font-size: 20px; font-weight: 500; }
+    .analytics .stat-value.critical { color: var(--sap-critical); }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px 24px;
+      height: calc(100vh - 110px);
+    }
+
+    .panel {
+      background: white;
+      border: 1px solid var(--sap-border);
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel h2 {
+      margin: 0;
+      padding: 12px 16px;
+      background: #fafafa;
+      border-bottom: 1px solid var(--sap-border);
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .panel-body { flex: 1; overflow-y: auto; padding: 8px 16px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #f0f0f0; }
+    th { font-weight: 500; color: var(--sap-text-light); }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: #f5fafd; }
+    tbody tr.selected { background: #e1f0fa; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .badge-CRITICAL { background: #fde7e9; color: var(--sap-critical); }
+    .badge-HIGH     { background: #fdf2e7; color: var(--sap-warning); }
+    .badge-MEDIUM   { background: #e7f4fd; color: var(--sap-info); }
+    .badge-LOW      { background: #eaf5ea; color: var(--sap-success); }
+    .badge-OPEN, .badge-IN_PROGRESS { background: #e7f4fd; color: var(--sap-info); }
+    .badge-WAITING_CUSTOMER         { background: #fdf2e7; color: var(--sap-warning); }
+    .badge-RESOLVED, .badge-CLOSED  { background: #eaf5ea; color: var(--sap-success); }
+    .badge-ESCALATED                { background: #fde7e9; color: var(--sap-critical); }
+
+    .detail-empty { color: var(--sap-text-light); font-size: 13px; padding: 24px 0; text-align: center; }
+    .detail-section { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+    .detail-section h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--sap-text-light); }
+    .detail-section pre { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; font-size: 13px; line-height: 1.5; margin: 0; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 13px;
+    }
+    .meta-grid .label { color: var(--sap-text-light); }
+
+    .comment {
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .comment-CUSTOMER { background: #f0f7ff; border-left: 3px solid var(--sap-info); }
+    .comment-AGENT    { background: #f5f5f5; border-left: 3px solid var(--sap-text-light); }
+    .comment-SYSTEM   { background: #fffbf2; border-left: 3px solid var(--sap-warning); font-style: italic; }
+    .comment-AI       { background: var(--ai-purple-light); border-left: 3px solid var(--ai-purple); }
+    .comment-meta { font-size: 11px; color: var(--sap-text-light); margin-bottom: 2px; }
+
+    .actions { padding: 12px 16px; background: #fafafa; border-top: 1px solid var(--sap-border); display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: white;
+      border: 1px solid var(--sap-border);
+      color: var(--sap-text);
+      padding: 6px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { background: #f5fafd; border-color: var(--sap-blue); }
+    button.primary { background: var(--sap-blue); border-color: var(--sap-blue); color: white; }
+    button.primary:hover { background: var(--sap-blue-dark); }
+    button.danger { color: var(--sap-critical); }
+    button.ai {
+      background: var(--ai-purple);
+      border-color: var(--ai-purple);
+      color: white;
+    }
+    button.ai:hover { background: #6c1cd6; border-color: #6c1cd6; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .ai-section {
+      margin-bottom: 16px;
+      padding: 12px;
+      background: var(--ai-purple-light);
+      border-left: 3px solid var(--ai-purple);
+      border-radius: 4px;
+    }
+    .ai-section h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--ai-purple);
+      font-weight: 600;
+    }
+    .ai-section pre {
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.6;
+      margin: 0;
+    }
+    .ai-meta {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--sap-text-light);
+    }
+    .ai-triage {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .ai-triage .label { font-size: 11px; color: var(--sap-text-light); margin-right: 4px; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--ai-purple);
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 4px;
+      padding: 20px;
+      width: 480px;
+      max-width: 90vw;
+    }
+    .modal h3 { margin-top: 0; }
+    .modal textarea {
+      width: 100%;
+      min-height: 100px;
+      padding: 8px;
+      border: 1px solid var(--sap-border);
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>SAP Customer Support — AI Assistant</h1>
+    <span class="user">user: anonymous (dev)</span>
+  </header>
+
+  <div class="analytics" id="analytics">
+    <div class="stat">
+      <span class="stat-label">Total Tickets</span>
+      <span class="stat-value" id="stat-total">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Open</span>
+      <span class="stat-value" id="stat-open">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Critical Open</span>
+      <span class="stat-value critical" id="stat-critical">—</span>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <div class="panel">
+      <h2>Tickets</h2>
+      <div class="panel-body">
+        <table>
+          <thead>
+            <tr>
+              <th>Number</th>
+              <th>Subject</th>
+              <th>Priority</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="ticket-list">
+            <tr><td colspan="4" style="color:#999">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 id="detail-title">Select a ticket</h2>
+      <div class="panel-body" id="detail-body">
+        <p class="detail-empty">Click a ticket on the left to see details.</p>
+      </div>
+      <div class="actions" id="actions" style="display:none">
+        <button id="btn-analyze" class="ai">✨ Analyze with Claude</button>
+        <button id="btn-triage" class="ai">⚡ Triage</button>
+        <button id="btn-escalate" class="danger">Escalate</button>
+        <button id="btn-resolve" class="primary">Resolve</button>
+        <button id="btn-comment">Add Comment</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal">
+      <h3 id="modal-title">Add Comment</h3>
+      <textarea id="modal-input" placeholder="Type your message…"></textarea>
+      <div class="modal-actions">
+        <button id="modal-cancel">Cancel</button>
+        <button id="modal-confirm" class="primary">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPPORT = '/support';
+    const AI = '/ai';
+    let currentTicketId = null;
+    let modalCallback = null;
+
+    async function loadAnalytics() {
+      const res = await fetch(SUPPORT + '/getTicketAnalytics()');
+      const data = await res.json();
+      document.getElementById('stat-total').textContent = data.totalTickets;
+      document.getElementById('stat-open').textContent = data.openTickets;
+      document.getElementById('stat-critical').textContent = data.criticalOpen;
+    }
+
+    async function loadTickets() {
+      const res = await fetch(SUPPORT + '/Tickets?$orderby=createdAt%20desc');
+      const data = await res.json();
+      const tbody = document.getElementById('ticket-list');
+      tbody.innerHTML = '';
+      for (const t of data.value) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = t.ID;
+        tr.innerHTML =
+          '<td>' + t.ticketNumber + '</td>' +
+          '<td>' + escapeHtml(t.subject) + '</td>' +
+          '<td><span class="badge badge-' + t.priority_code + '">' + t.priority_code + '</span></td>' +
+          '<td><span class="badge badge-' + t.status_code + '">' + t.status_code + '</span></td>';
+        tr.addEventListener('click', () => selectTicket(t.ID, tr));
+        tbody.appendChild(tr);
+      }
+      if (data.value.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:#999">No tickets</td></tr>';
+      }
+      // Re-highlight selected ticket if any
+      if (currentTicketId) {
+        const row = document.querySelector('#ticket-list tr[data-id="' + currentTicketId + '"]');
+        if (row) row.classList.add('selected');
+      }
+    }
+
+    async function selectTicket(id, rowEl) {
+      currentTicketId = id;
+      document.querySelectorAll('#ticket-list tr').forEach(r => r.classList.remove('selected'));
+      rowEl.classList.add('selected');
+
+      const res = await fetch(SUPPORT + '/getTicketContext(ticketID=' + id + ')');
+      if (!res.ok) {
+        document.getElementById('detail-body').innerHTML = '<p class="detail-empty">Error loading ticket.</p>';
+        return;
+      }
+      const ctx = await res.json();
+      renderDetail(ctx);
+      document.getElementById('actions').style.display = 'flex';
+    }
+
+    function renderDetail(ctx) {
+      document.getElementById('detail-title').textContent = ctx.ticketNumber;
+      const body = document.getElementById('detail-body');
+
+      const customerHtml = ctx.customer ? (
+        '<div class="meta-grid">' +
+          '<div><span class="label">Name:</span> ' + escapeHtml(ctx.customer.name) + '</div>' +
+          '<div><span class="label">Tier:</span> ' + ctx.customer.tier + '</div>' +
+          '<div><span class="label">Email:</span> ' + escapeHtml(ctx.customer.email || '—') + '</div>' +
+          '<div><span class="label">Country:</span> ' + (ctx.customer.country || '—') + '</div>' +
+          '<div><span class="label">Total spent:</span> $' + ctx.customer.totalSpent + '</div>' +
+          '<div><span class="label">Joined:</span> ' + (ctx.customer.joinedOn || '—') + '</div>' +
+        '</div>'
+      ) : '<em>No customer data</em>';
+
+      const orderHtml = ctx.order ? (
+        '<div class="meta-grid">' +
+          '<div><span class="label">Order:</span> ' + ctx.order.orderNumber + '</div>' +
+          '<div><span class="label">Status:</span> ' + ctx.order.status + '</div>' +
+          '<div><span class="label">Date:</span> ' + (ctx.order.orderDate || '').split('T')[0] + '</div>' +
+          '<div><span class="label">Total:</span> $' + ctx.order.totalAmount + '</div>' +
+          '<div><span class="label">Items:</span> ' + ctx.order.itemCount + '</div>' +
+        '</div>'
+      ) : '<em>No related order</em>';
+
+      const commentsHtml = ctx.history.map(c =>
+        '<div class="comment comment-' + c.authorType + '">' +
+          '<div class="comment-meta"><strong>' + escapeHtml(c.authorName) + '</strong> · ' + c.authorType + ' · ' + formatTime(c.timestamp) + '</div>' +
+          '<div>' + escapeHtml(c.message).replace(/\n/g, '<br>') + '</div>' +
+        '</div>'
+      ).join('');
+
+      body.innerHTML =
+        '<div id="ai-output"></div>' +
+        '<div class="detail-section">' +
+          '<h3>Summary (server-generated, AI-friendly)</h3>' +
+          '<pre>' + escapeHtml(ctx.summary) + '</pre>' +
+        '</div>' +
+        '<div class="detail-section">' +
+          '<h3>Customer</h3>' + customerHtml +
+        '</div>' +
+        '<div class="detail-section">' +
+          '<h3>Related Order</h3>' + orderHtml +
+        '</div>' +
+        '<div class="detail-section">' +
+          '<h3>History (' + ctx.history.length + ' comments)</h3>' +
+          (commentsHtml || '<em>No comments yet</em>') +
+        '</div>';
+    }
+
+    // ========================================================================
+    // AI ACTIONS
+    // ========================================================================
+    function showAiLoading(label) {
+      const out = document.getElementById('ai-output');
+      if (!out) return;
+      out.innerHTML =
+        '<div class="ai-section">' +
+          '<h3><span class="spinner"></span>' + label + '</h3>' +
+          '<p style="font-size:12px;color:#666;margin:0">This usually takes 10-20 seconds. Claude is reading the ticket, fetching context, and reasoning…</p>' +
+        '</div>';
+    }
+
+    function showAiError(label, msg) {
+      const out = document.getElementById('ai-output');
+      if (!out) return;
+      out.innerHTML =
+        '<div class="ai-section" style="border-left-color:#bb0000">' +
+          '<h3 style="color:#bb0000">' + label + ' failed</h3>' +
+          '<pre>' + escapeHtml(msg) + '</pre>' +
+        '</div>';
+    }
+
+    document.getElementById('btn-analyze').addEventListener('click', async () => {
+      if (!currentTicketId) return;
+      showAiLoading('Claude is analyzing this ticket…');
+      try {
+        const res = await fetch(AI + '/analyzeTicket', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticketID: currentTicketId })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showAiError('Analyze', (err.error && err.error.message) || res.statusText);
+          return;
+        }
+        const data = await res.json();
+        const out = document.getElementById('ai-output');
+        if (!out) return;
+        out.innerHTML =
+          '<div class="ai-section">' +
+            '<h3>✨ Claude\'s Analysis</h3>' +
+            '<pre>' + escapeHtml(data.text) + '</pre>' +
+            '<div class="ai-meta">' +
+              data.rounds + ' round(s) · ' + data.durationMs + 'ms · ' +
+              (data.inputTokens + data.outputTokens) + ' tokens · session ' + data.sessionId +
+            '</div>' +
+          '</div>';
+        // Refresh list & analytics ONLY — don't re-render detail panel
+        // (would wipe out the AI analysis we just rendered)
+        await loadAnalytics();
+        await loadTickets();
+      } catch (err) {
+        showAiError('Analyze', err.message);
+      }
+    });
+
+    document.getElementById('btn-triage').addEventListener('click', async () => {
+      if (!currentTicketId) return;
+      showAiLoading('Claude is triaging…');
+      try {
+        const res = await fetch(AI + '/triageTicket', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticketID: currentTicketId })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showAiError('Triage', (err.error && err.error.message) || res.statusText);
+          return;
+        }
+        const data = await res.json();
+        const out = document.getElementById('ai-output');
+        if (!out) return;
+        const escalateColor = data.shouldEscalate ? '#bb0000' : '#107e3e';
+        const escalateText = data.shouldEscalate ? 'YES' : 'NO';
+        out.innerHTML =
+          '<div class="ai-section">' +
+            '<h3>⚡ Claude\'s Triage</h3>' +
+            '<div class="ai-triage">' +
+              '<span><span class="label">Category:</span> <span class="badge">' + data.category + '</span></span>' +
+              '<span><span class="label">Priority:</span> <span class="badge badge-' + data.priority + '">' + data.priority + '</span></span>' +
+              '<span><span class="label">Should escalate:</span> <strong style="color:' + escalateColor + '">' + escalateText + '</strong></span>' +
+            '</div>' +
+            '<pre>' + escapeHtml(data.rationale) + '</pre>' +
+          '</div>';
+      } catch (err) {
+        showAiError('Triage', err.message);
+      }
+    });
+
+    // ========================================================================
+    // CRUD ACTIONS
+    // ========================================================================
+    async function callAction(actionName, payload) {
+      const url = SUPPORT + '/Tickets(' + currentTicketId + ')/SupportService.' + actionName;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert('Action failed: ' + ((err.error && err.error.message) || res.statusText));
+        return null;
+      }
+      return await res.json();
+    }
+
+    function showModal(title, placeholder, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      const input = document.getElementById('modal-input');
+      input.value = '';
+      input.placeholder = placeholder;
+      modalCallback = onConfirm;
+      document.getElementById('modal-backdrop').classList.add('show');
+      input.focus();
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('show');
+      modalCallback = null;
+    }
+
+    document.getElementById('modal-cancel').addEventListener('click', closeModal);
+    document.getElementById('modal-confirm').addEventListener('click', async () => {
+      const value = document.getElementById('modal-input').value.trim();
+      if (!value) { alert('Please enter text.'); return; }
+      if (modalCallback) await modalCallback(value);
+      closeModal();
+      // CRUD modals: full refresh is OK — re-loads ticket detail with updated history
+      await refresh();
+    });
+
+    document.getElementById('btn-comment').addEventListener('click', () => {
+      showModal('Add Comment', 'Type your message…', async (msg) => {
+        await callAction('addComment', { message: msg, authorName: 'agent.demo', authorType: 'AGENT' });
+      });
+    });
+
+    document.getElementById('btn-escalate').addEventListener('click', () => {
+      showModal('Escalate Ticket', 'Reason for escalation…', async (reason) => {
+        await callAction('escalate', { reason });
+      });
+    });
+
+    document.getElementById('btn-resolve').addEventListener('click', () => {
+      showModal('Resolve Ticket', 'Resolution text…', async (resolutionText) => {
+        await callAction('resolve', { resolutionText });
+      });
+    });
+
+    function escapeHtml(s) {
+      if (s == null) return '';
+      return String(s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleString();
+    }
+
+    async function refresh() {
+      const id = currentTicketId;
+      await loadAnalytics();
+      await loadTickets();
+      if (id) {
+        const row = document.querySelector('#ticket-list tr[data-id="' + id + '"]');
+        if (row) selectTicket(id, row);
+      }
+    }
+
+    refresh();
+  </script>
+</body>
+</html>

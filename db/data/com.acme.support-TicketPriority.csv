@@ -1,0 +1,5 @@
+code;name;descr
+LOW;Low;Non-urgent issue
+MEDIUM;Medium;Standard priority
+HIGH;High;Important issue requiring quick response
+CRITICAL;Critical;Urgent issue blocking customer

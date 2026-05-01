@@ -1,0 +1,7 @@
+code;name;descr
+NEW;New;Order placed but not yet confirmed
+CONFIRMED;Confirmed;Order confirmed and being prepared
+SHIPPED;Shipped;Order shipped to customer
+DELIVERED;Delivered;Order received by customer
+CANCELLED;Cancelled;Order cancelled before shipping
+RETURNED;Returned;Order returned by customer

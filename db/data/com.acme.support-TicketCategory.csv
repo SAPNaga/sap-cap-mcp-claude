@@ -1,0 +1,7 @@
+code;name;descr
+DELIVERY;Delivery Issue;Problems with shipping or delivery
+BILLING;Billing;Payment, invoice, or charge disputes
+PRODUCT;Product Issue;Defective or wrong product received
+RETURN;Return Request;Customer wants to return an item
+ACCOUNT;Account;Account access or profile issues
+GENERAL;General Inquiry;Other support questions

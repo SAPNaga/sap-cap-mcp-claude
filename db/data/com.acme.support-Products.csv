@@ -1,0 +1,6 @@
+ID;sku;name;description;price;currency_code;active
+fa51d7d9-ec67-4b03-a547-c19c39ca6875;PROD-001;Widget Pro;Industrial-grade widget for heavy-duty applications;299.99;USD;true
+f928c8c5-673c-4f86-9754-a99d4e71ae74;PROD-002;Gadget Lite;Compact gadget for everyday use;49.99;USD;true
+35a9bd86-6d0f-4cc8-962e-f9839c1ea7d0;PROD-003;SmartHub 5000;Connected hub with AI features;899.00;USD;true
+c405e0bd-6773-4c8a-b49a-9988531a4c21;PROD-004;Service Plan Annual;Premium support and maintenance plan;1200.00;USD;true
+3af5a685-5176-4602-b648-8eda503ce5c9;PROD-005;ConnectorKit;Universal connector kit;79.50;USD;true

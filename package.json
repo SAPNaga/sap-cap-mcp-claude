@@ -1,0 +1,26 @@
+{
+  "name": "sap-cap-mcp-claude",
+  "version": "1.0.0",
+  "dependencies": {
+    "@sap/cds": "^9",
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "@cap-js/sqlite": "^2"
+  },
+  "scripts": {
+    "start": "cds-serve",
+    "watch": "cds watch"
+  },
+  "private": true,
+  "cds": {
+    "requires": {
+      "db": {
+        "kind": "sqlite",
+        "credentials": {
+          "url": "db/support.db"
+        }
+      }
+    }
+  }
+}

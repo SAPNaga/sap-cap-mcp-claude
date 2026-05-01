@@ -1,0 +1,19 @@
+{
+  "name": "sap-cap-mcp-claude-server",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "MCP server + AI orchestrator for the SAP CAP support service",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/list-tools.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "@anthropic-ai/sdk": "^0.32.1",
+    "axios": "^1.7.9",
+    "dotenv": "^16.4.7",
+    "winston": "^3.17.0",
+    "zod": "^3.24.1"
+  }
+}
