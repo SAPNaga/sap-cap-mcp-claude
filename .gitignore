@@ -1,28 +1,111 @@
+# ============================================================
 # Dependencies
+# ============================================================
 node_modules/
+mcp-server/node_modules/
 
-# Build artifacts
-gen/
-mta_archives/
-*.mtar
-
-# Logs
-*.log
-npm-debug.log*
-
+# ============================================================
 # Environment / secrets — NEVER commit these
+# ============================================================
 .env
 .env.local
-default-env.json
+.env.*.local
+.env.development
+.env.production
+.env.staging
 mcp-server/.env
+mcp-server/.env.*
 
-# Local SQLite DB
+# But DO commit the template
+!.env.example
+!mcp-server/.env.example
+
+# BTP / Cloud Foundry service credentials
+default-env.json
+default-services.json
+.cdsrc-private.json
+
+# ============================================================
+# CAP / build artifacts
+# ============================================================
+gen/
+dist/
+build/
+mta_archives/
+*.mtar
+.cds-services.json
+
+# ============================================================
+# Local SQLite databases
+# ============================================================
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+db.sqlite
 db/support.db
 db/support.db-shm
 db/support.db-wal
 
-# IDE / OS
+# ============================================================
+# Logs
+# ============================================================
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ============================================================
+# Runtime / process files
+# ============================================================
+*.pid
+*.seed
+*.pid.lock
+.npm/
+
+# ============================================================
+# Test / coverage
+# ============================================================
+coverage/
+.nyc_output/
+*.lcov
+
+# ============================================================
+# IDE / Editor
+# ============================================================
 .vscode/
 .idea/
-.DS_Store
 *.swp
+*.swo
+*.swn
+*~
+.project
+.classpath
+.settings/
+
+# ============================================================
+# OS
+# ============================================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# ============================================================
+# Misc
+# ============================================================
+.cache/
+.tmp/
+tmp/
+temp/
+*.tmp
+*.bak
+*.backup

@@ -44,7 +44,13 @@ service SupportService {
       reason : String
     ) returns Tickets;
 
-    action resolve(
+    // HUMAN-ONLY. Renamed from `resolve` because that name collides with a
+    // built-in method on the ApplicationService base class (CAP warns about
+    // this on startup). @restrict enforces "AI cannot close tickets" at the
+    // framework level — not just via prompt. Once you wire up XSUAA, only
+    // users with the SupportAgent role can hit this endpoint.
+    @restrict: [{ grant: '*', to: 'SupportAgent' }]
+    action resolveTicket(
       resolutionText : String
     ) returns Tickets;
   }
@@ -63,7 +69,6 @@ service SupportService {
   // ============================================================================
   // AI AUDIT LOG — written by orchestrator, read by admins
   // ============================================================================
-  
   entity AiInteractions as projection on db.AiInteractions;
 
   // ============================================================================

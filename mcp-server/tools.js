@@ -3,22 +3,47 @@ import { z } from 'zod';
 import { logger } from './logger.js';
 
 // ============================================================================
-// HTTP client to the CAP service
+// Transport — how tool handlers talk to the CAP service.
+//
+// Two modes:
+//   1. HTTP (default)  — used by the standalone MCP server (server.js) which
+//                        runs as a Claude Desktop subprocess, OUTSIDE the
+//                        CAP process. Talks to CAP over the network.
+//   2. In-process      — injected by ai-orchestrator.js when it runs INSIDE
+//                        the CAP process. Calls CAP services directly via
+//                        cds.connect.to(), preserving req.user / tenant
+//                        context and avoiding an HTTP roundtrip per tool call.
+//
+// Each transport exposes a tiny shape compatible with axios:
+//   transport.get(url)            → { data }
+//   transport.post(url, body)     → { data }
 // ============================================================================
-const CAP_BASE_URL = process.env.CAP_BASE_URL || 'http://localhost:4004';
-const CAP_USER = process.env.CAP_USER || '';
-const CAP_PASSWORD = process.env.CAP_PASSWORD || '';
 
-const auth = (CAP_USER && CAP_PASSWORD)
-  ? { username: CAP_USER, password: CAP_PASSWORD }
-  : undefined;
+function buildHttpTransport() {
+  const CAP_BASE_URL = process.env.CAP_BASE_URL || 'http://localhost:4004';
+  const CAP_USER = process.env.CAP_USER || '';
+  const CAP_PASSWORD = process.env.CAP_PASSWORD || '';
 
-export const capClient = axios.create({
-  baseURL: CAP_BASE_URL,
-  auth,
-  timeout: 15000,
-  headers: { 'Content-Type': 'application/json' }
-});
+  const auth = (CAP_USER && CAP_PASSWORD)
+    ? { username: CAP_USER, password: CAP_PASSWORD }
+    : undefined;
+
+  return axios.create({
+    baseURL: CAP_BASE_URL,
+    auth,
+    timeout: 15000,
+    headers: { 'Content-Type': 'application/json' }
+  });
+}
+
+// Default transport: HTTP. ai-orchestrator.js calls setTransport() at startup
+// to swap in the in-process transport.
+export let capClient = buildHttpTransport();
+
+export function setTransport(transport) {
+  capClient = transport;
+  logger.info({ kind: transport.__kind || 'custom' }, 'tools.js transport set');
+}
 
 // ============================================================================
 // PII masking — strip / redact fields before they cross the LLM boundary
@@ -45,15 +70,21 @@ export function sanitizeForLlm(obj) {
 
 // ============================================================================
 // Helper: build OData function URL with optional params
+// - Omits unset parameters entirely (passing literal 'null' for a UUID is
+//   not valid OData v4 and causes a 400 before the handler is reached).
+// - URL-encodes string values after doubling embedded single quotes.
 // ============================================================================
 function buildSearchTicketsUrl({ query, status, priority, customerId, limit }) {
-  const q = (query || '').replace(/'/g, "''");
-  const s = (status || '').replace(/'/g, "''");
-  const p = (priority || '').replace(/'/g, "''");
-  const c = customerId || 'null';
-  const lim = limit || 20;
-  const cParam = customerId ? customerId : 'null';
-  return `/support/searchTickets(query='${q}',status='${s}',priority='${p}',customerID=${cParam},limit=${lim})`;
+  const odataString = (v) => encodeURIComponent(String(v).replace(/'/g, "''"));
+
+  const parts = [];
+  if (query)      parts.push(`query='${odataString(query)}'`);
+  if (status)     parts.push(`status='${odataString(status)}'`);
+  if (priority)   parts.push(`priority='${odataString(priority)}'`);
+  if (customerId) parts.push(`customerID=${customerId}`); // UUID, no quotes in OData v4
+  parts.push(`limit=${Math.min(parseInt(limit, 10) || 20, 100)}`);
+
+  return `/support/searchTickets(${parts.join(',')})`;
 }
 
 // ============================================================================
@@ -66,7 +97,9 @@ const getTicketContextSchema = z.object({
 async function getTicketContextHandler(input) {
   const v = getTicketContextSchema.parse(input);
   logger.info({ tool: 'get_ticket_context', ticketId: v.ticketId }, 'invoked');
-  const { data } = await capClient.get(`/support/getTicketContext(ticketID=${v.ticketId})`);
+  const { data } = await capClient.get(
+    `/support/getTicketContext(ticketID=${encodeURIComponent(v.ticketId)})`
+  );
   return sanitizeForLlm(data);
 }
 
@@ -102,7 +135,7 @@ async function addCommentHandler(input) {
   const v = addCommentSchema.parse(input);
   logger.info({ tool: 'add_ticket_comment', ticketId: v.ticketId }, 'invoked');
   const { data } = await capClient.post(
-    `/support/Tickets(${v.ticketId})/SupportService.addComment`,
+    `/support/Tickets(${encodeURIComponent(v.ticketId)})/SupportService.addComment`,
     {
       message: v.message,
       authorName: v.authorName || 'AI Assistant',
@@ -125,7 +158,7 @@ async function updateStatusHandler(input) {
   const v = updateStatusSchema.parse(input);
   logger.info({ tool: 'update_ticket_status', ticketId: v.ticketId, newStatus: v.newStatus }, 'invoked');
   const { data } = await capClient.post(
-    `/support/Tickets(${v.ticketId})/SupportService.updateStatus`,
+    `/support/Tickets(${encodeURIComponent(v.ticketId)})/SupportService.updateStatus`,
     { newStatus: v.newStatus, note: v.note || '' }
   );
   return sanitizeForLlm(data);
@@ -143,7 +176,7 @@ async function escalateHandler(input) {
   const v = escalateSchema.parse(input);
   logger.info({ tool: 'escalate_ticket', ticketId: v.ticketId }, 'invoked');
   const { data } = await capClient.post(
-    `/support/Tickets(${v.ticketId})/SupportService.escalate`,
+    `/support/Tickets(${encodeURIComponent(v.ticketId)})/SupportService.escalate`,
     { reason: v.reason }
   );
   return sanitizeForLlm(data);
@@ -173,7 +206,7 @@ async function suggestResolutionHandler(input) {
     `\n\n*Awaiting human review. The AI cannot close tickets.*`;
 
   const { data } = await capClient.post(
-    `/support/Tickets(${v.ticketId})/SupportService.addComment`,
+    `/support/Tickets(${encodeURIComponent(v.ticketId)})/SupportService.addComment`,
     { message, authorName: 'Claude AI', authorType: 'AI' }
   );
   return {
@@ -193,7 +226,9 @@ const getCustomerSchema = z.object({
 async function getCustomerHandler(input) {
   const v = getCustomerSchema.parse(input);
   logger.info({ tool: 'get_customer_summary', customerId: v.customerId }, 'invoked');
-  const { data } = await capClient.get(`/support/Customers(${v.customerId})`);
+  const { data } = await capClient.get(
+    `/support/Customers(${encodeURIComponent(v.customerId)})`
+  );
   return sanitizeForLlm(data);
 }
 
@@ -207,7 +242,9 @@ const getOrderSchema = z.object({
 async function getOrderHandler(input) {
   const v = getOrderSchema.parse(input);
   logger.info({ tool: 'get_order', orderId: v.orderId }, 'invoked');
-  const { data } = await capClient.get(`/support/Orders(${v.orderId})?$expand=items`);
+  const { data } = await capClient.get(
+    `/support/Orders(${encodeURIComponent(v.orderId)})?$expand=items`
+  );
   return sanitizeForLlm(data);
 }
 
@@ -372,4 +409,3 @@ export const TOOLS = [
 export function getTool(name) {
   return TOOLS.find(t => t.name === name);
 }
-

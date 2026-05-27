@@ -28,22 +28,20 @@ module.exports = cds.service.impl(async function () {
       return req.error(404, `Ticket ${ticketId} not found`);
     }
 
-    const newId = cds.utils.uuid();
-    const now = new Date().toISOString();
+    // Let CAP's `managed` aspect fill createdAt/createdBy/modifiedAt/modifiedBy
+    // from the request context. Pre-filling them disables the auto-population.
     const newComment = {
-      ID: newId,
+      ID: cds.utils.uuid(),
       ticket_ID: ticketId,
       authorType: type,
-      authorName: authorName || 'unknown',
-      message: message,
-      createdAt: now,
-      createdBy: 'anonymous',
-      modifiedAt: now,
-      modifiedBy: 'anonymous'
+      authorName: authorName || (req.user && req.user.id) || 'unknown',
+      message: message
     };
 
     await INSERT.into(TicketComments).entries(newComment);
-    return newComment;
+
+    // Re-read so the response includes the managed fields CAP just filled in.
+    return await SELECT.one.from(TicketComments).where({ ID: newComment.ID });
   });
 
   // ==========================================================================
@@ -70,7 +68,7 @@ module.exports = cds.service.impl(async function () {
       ID: cds.utils.uuid(),
       ticket_ID: ticketId,
       authorType: 'SYSTEM',
-      authorName: 'system',
+      authorName: (req.user && req.user.id) || 'system',
       message: 'Status changed from ' + oldStatus + ' to ' + newStatus + (note ? ': ' + note : '')
     });
 
@@ -102,7 +100,7 @@ module.exports = cds.service.impl(async function () {
       ID: cds.utils.uuid(),
       ticket_ID: ticketId,
       authorType: 'SYSTEM',
-      authorName: 'system',
+      authorName: (req.user && req.user.id) || 'system',
       message: '[ESCALATED] ' + reason
     });
 
@@ -110,9 +108,11 @@ module.exports = cds.service.impl(async function () {
   });
 
   // ==========================================================================
-  // ACTION: resolve
+  // ACTION: resolveTicket  (HUMAN ONLY — enforced by @restrict in the CDS)
+  // Renamed from `resolve` because that name collides with a built-in method
+  // on CAP's ApplicationService base class.
   // ==========================================================================
-  this.on('resolve', Tickets, async (req) => {
+  this.on('resolveTicket', Tickets, async (req) => {
     const ticketId = req.params[0].ID || req.params[0];
     const { resolutionText } = req.data;
 
@@ -144,54 +144,64 @@ module.exports = cds.service.impl(async function () {
 
   // ==========================================================================
   // FUNCTION: searchTickets
-  // GET /support/searchTickets(query='...', status='...', priority='...', ...)
   // ==========================================================================
-  this.on('searchTickets', async (req) => {
-    const { query, status, priority, customerID, limit } = req.data;
-    const max = Math.min(limit || 20, 100);
+  // ==========================================================================
+// FUNCTION: searchTickets
+// ==========================================================================
+this.on('searchTickets', async (req) => {
+  const { query, status, priority, customerID, limit } = req.data;
+  const max = Math.min(limit || 20, 100);
 
-    let where = {};
-    if (status) where.status_code = status;
-    if (priority) where.priority_code = priority;
-    if (customerID) where.customer_ID = customerID;
+  // Build a flat array of CQN tokens: predicate, 'and', predicate, 'and', ...
+  // CAP joins them in order, so OR/AND must be string tokens BETWEEN objects,
+  // not object keys wrapping arrays.
+  const where = [];
 
-    let q = SELECT.from(Tickets).where(where).limit(max);
+  const addAnd = (predicate) => {
+    if (where.length > 0) where.push('and');
+    where.push(predicate);
+  };
 
-    // Free-text search across subject + description
-    if (query && query.trim() !== '') {
-      const term = '%' + query.trim() + '%';
-      q = SELECT.from(Tickets)
-        .where(where)
-        .and({ or: [
-          { subject: { like: term } },
-          { description: { like: term } },
-          { ticketNumber: { like: term } }
-        ]})
-        .limit(max);
-    }
+  if (status)     addAnd({ status_code:   status });
+  if (priority)   addAnd({ priority_code: priority });
+  if (customerID) addAnd({ customer_ID:   customerID });
 
-    const results = await q;
-    console.log(`[searchTickets] returned ${results.length} results`);
-    return results;
-  });
+  if (query && query.trim() !== '') {
+    const term = '%' + query.trim() + '%';
+    // Group the OR with parentheses so it binds correctly when combined with AND.
+    if (where.length > 0) where.push('and');
+    where.push(
+      { xpr: [
+        { ref: ['subject'] },      'like', { val: term }, 'or',
+        { ref: ['description'] },  'like', { val: term }, 'or',
+        { ref: ['ticketNumber'] }, 'like', { val: term }
+      ]}
+    );
+  }
+
+  let q = SELECT.from(Tickets).limit(max);
+  if (where.length > 0) {
+    q = q.where(...where);
+  }
+
+  const results = await q;
+  console.log(`[searchTickets] returned ${results.length} results for query="${query || ''}"`);
+  return results;
+});
 
   // ==========================================================================
   // FUNCTION: getTicketContext  ⭐ The AI's main read entry point
-  // GET /support/getTicketContext(ticketID=<uuid>)
   // ==========================================================================
   this.on('getTicketContext', async (req) => {
     const { ticketID } = req.data;
 
-    // 1. Fetch the ticket
     const ticket = await SELECT.one.from(Tickets).where({ ID: ticketID });
     if (!ticket) {
       return req.error(404, `Ticket ${ticketID} not found`);
     }
 
-    // 2. Fetch customer
     const customer = await SELECT.one.from(Customers).where({ ID: ticket.customer_ID });
 
-    // 3. Fetch order (if linked)
     let order = null;
     let itemCount = 0;
     if (ticket.order_ID) {
@@ -202,12 +212,10 @@ module.exports = cds.service.impl(async function () {
       }
     }
 
-    // 4. Fetch comment history
     const comments = await SELECT.from(TicketComments)
       .where({ ticket_ID: ticketID })
       .orderBy('createdAt');
 
-    // 5. Build a prose summary the AI can read at a glance
     const summary =
       `Ticket ${ticket.ticketNumber} from ${customer?.name || 'unknown customer'}` +
       (customer?.tier_code ? ` (${customer.tier_code} tier)` : '') +
@@ -217,7 +225,6 @@ module.exports = cds.service.impl(async function () {
       `${comments.length} comments in thread.\n` +
       `Description: ${ticket.description}`;
 
-    // 6. Assemble the structured payload
     const payload = {
       ticketNumber: ticket.ticketNumber,
       summary: summary,
@@ -250,7 +257,6 @@ module.exports = cds.service.impl(async function () {
 
   // ==========================================================================
   // FUNCTION: getTicketAnalytics
-  // GET /support/getTicketAnalytics()
   // ==========================================================================
   this.on('getTicketAnalytics', async (req) => {
     const all = await SELECT.from(Tickets);
@@ -259,7 +265,6 @@ module.exports = cds.service.impl(async function () {
     const open = all.filter(t => openStatuses.includes(t.status_code));
     const criticalOpen = open.filter(t => t.priority_code === 'CRITICAL');
 
-    // Helper: group and count
     const groupCount = (arr, field) => {
       const map = {};
       for (const item of arr) {

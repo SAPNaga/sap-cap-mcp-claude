@@ -550,7 +550,7 @@
 
     document.getElementById('btn-resolve').addEventListener('click', () => {
       showModal('Resolve Ticket', 'Resolution text…', async (resolutionText) => {
-        await callAction('resolve', { resolutionText });
+        await callAction('resolveTicket', { resolutionText });
       });
     });
 

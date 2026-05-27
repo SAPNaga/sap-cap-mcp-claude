@@ -16,10 +16,7 @@
   "cds": {
     "requires": {
       "db": {
-        "kind": "sqlite",
-        "credentials": {
-          "url": "db/support.db"
-        }
+        "kind": "sqlite"
       }
     }
   }
